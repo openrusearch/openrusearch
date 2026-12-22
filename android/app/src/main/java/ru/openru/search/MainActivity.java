@@ -369,8 +369,16 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request,
                                         WebResourceError error) {
-                ConnectivityManager network = getSystemService(ConnectivityManager.class);
-                if (request.isForMainFrame() && network.getActiveNetwork() == null) {
+                if (!request.isForMainFrame()) return;
+                boolean offline = false;
+                try {
+                    ConnectivityManager network = getSystemService(ConnectivityManager.class);
+                    offline = network == null || network.getActiveNetwork() == null;
+                } catch (SecurityException ignored) {
+                    // ACCESS_NETWORK_STATE missing — still show offline page on main-frame error
+                    offline = true;
+                }
+                if (offline) {
                     view.loadUrl(OFFLINE + "?u=" + Uri.encode(request.getUrl().toString()));
                 }
             }
