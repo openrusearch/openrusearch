@@ -7,9 +7,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -23,7 +21,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
-import android.widget.FrameLayout;
+import android.widget.GridLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -33,6 +31,7 @@ import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONException;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -44,86 +43,59 @@ import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
- * Home screen matching the designer mock:
- * blue header, magnifier logo, search, pinned under search,
- * wrapping chip rows for engines & AI, favicons, soft motion.
+ * Fully redesigned start screen — teal accent, grid of mono icons,
+ * white-circle blue magnifier logo, custom assets, motion.
  */
 final class HomeScreen {
 
-    private static final int BG = Color.parseColor("#0E1013");
-    private static final int HEADER_A = Color.parseColor("#1A73E8");
-    private static final int HEADER_B = Color.parseColor("#0D47A1");
-    private static final int SURFACE = Color.parseColor("#1A1F28");
-    private static final int CHIP = Color.parseColor("#222833");
-    private static final int CHIP_LINE = Color.parseColor("#2E3542");
-    private static final int TEXT = Color.parseColor("#EEF1F6");
-    private static final int MUTED = Color.parseColor("#8A93A3");
-    private static final int ACCENT = Color.parseColor("#4C8DFF");
-    private static final int BTN = Color.parseColor("#1A73E8");
+    private static final int BG = Color.parseColor("#07090C");
+    private static final int CARD = Color.parseColor("#12161C");
+    private static final int ELEV = Color.parseColor("#1A2029");
+    private static final int LINE = Color.parseColor("#2A3340");
+    private static final int TEXT = Color.parseColor("#F2F5F8");
+    private static final int MUTED = Color.parseColor("#7E8A9A");
+    private static final int ACCENT = Color.parseColor("#00C9A7");
+    private static final int ACCENT_DIM = Color.parseColor("#009E84");
 
     private static final String[][] AI = {
-            {"ChatGPT", "chatgpt.com", "https://chatgpt.com/?q=${q}"},
-            {"Google AI", "google.com", "https://www.google.com/search?udm=50&q=${q}"},
-            {"Claude", "claude.ai", "https://claude.ai/new?q=${q}"},
-            {"Gemini", "gemini.google.com", "https://gemini.google.com/app"},
-            {"Copilot", "copilot.microsoft.com", "https://copilot.microsoft.com/?q=${q}"},
-            {"Grok", "grok.com", "https://grok.com/?q=${q}"},
-            {"DeepSeek", "deepseek.com", "https://chat.deepseek.com/"},
-            {"Le Chat", "mistral.ai", "https://chat.mistral.ai/chat?q=${q}"},
-            {"Алиса", "alice.yandex.ru", "https://alice.yandex.ru/"},
-            {"GigaChat", "giga.chat", "https://giga.chat/"},
+            {"ChatGPT", "ic_chatgpt", "https://chatgpt.com/?q=${q}"},
+            {"Google AI", "ic_googleai", "https://www.google.com/search?udm=50&q=${q}"},
+            {"Claude", "ic_claude", "https://claude.ai/new?q=${q}"},
+            {"Gemini", "ic_gemini", "https://gemini.google.com/app"},
+            {"Copilot", "ic_copilot", "https://copilot.microsoft.com/?q=${q}"},
+            {"Grok", "ic_grok", "https://grok.com/?q=${q}"},
+            {"DeepSeek", "ic_deepseek", "https://chat.deepseek.com/"},
+            {"Le Chat", "ic_lechat", "https://chat.mistral.ai/chat?q=${q}"},
+            {"Алиса", "ic_alice", "https://alice.yandex.ru/"},
+            {"GigaChat", "ic_gigachat", "https://giga.chat/"},
     };
 
-    private static final Map<String, String> DOMAIN = new HashMap<>();
-    private static final Map<String, Integer> COLOR = new HashMap<>();
+    private static final Map<String, String> ICON = new HashMap<>();
     static {
-        put("Google", "google.com", "#4285F4");
-        put("Bing", "bing.com", "#00809D");
-        put("DuckDuckGo", "duckduckgo.com", "#DE5833");
-        put("Brave Search", "search.brave.com", "#FB542B");
-        put("Startpage", "startpage.com", "#1B6EF3");
-        put("Mojeek", "mojeek.com", "#7BBE31");
-        put("Kagi", "kagi.com", "#FFB000");
-        put("Yahoo", "search.yahoo.com", "#5F01D1");
-        put("Яндекс", "yandex.ru", "#FC3F1D");
-        put("Mail.ru", "mail.ru", "#005FF9");
-        put("Rambler", "rambler.ru", "#315EFB");
-        put("Gogo.ru", "gogo.ru", "#FF6B00");
-        put("Qwant", "qwant.com", "#5C6BC0");
-        put("Ecosia", "ecosia.org", "#36A874");
-        put("Swisscows", "swisscows.com", "#E31C23");
-        put("Baidu", "baidu.com", "#2932E1");
-        put("Naver", "naver.com", "#03C75A");
-        put("Sogou", "sogou.com", "#FB6022");
-        put("Coc Coc", "coccoc.com", "#FFCC00");
-        put("Seznam", "seznam.cz", "#CC0000");
-        put("ChatGPT", "chatgpt.com", "#10A37F");
-        put("Claude", "claude.ai", "#D97757");
-        put("Gemini", "gemini.google.com", "#8E75B2");
-        put("Copilot", "copilot.microsoft.com", "#00A4EF");
-        put("Grok", "grok.com", "#1DA1F2");
-        put("DeepSeek", "deepseek.com", "#4D6BFE");
-        put("Le Chat", "mistral.ai", "#FF7000");
-        put("Алиса", "alice.yandex.ru", "#FC3F1D");
-        put("GigaChat", "giga.chat", "#00B956");
-        put("Google AI", "google.com", "#4285F4");
-        put("youtube.com", "youtube.com", "#FF0000");
-        put("tiktok.com", "tiktok.com", "#000000");
-        put("web.telegram.org", "web.telegram.org", "#229ED9");
-        put("bing.com", "bing.com", "#00809D");
+        ICON.put("Google", "ic_google");
+        ICON.put("Bing", "ic_bing");
+        ICON.put("DuckDuckGo", "ic_duck");
+        ICON.put("Brave Search", "ic_brave");
+        ICON.put("Startpage", "ic_startpage");
+        ICON.put("Mojeek", "ic_mojeek");
+        ICON.put("Kagi", "ic_kagi");
+        ICON.put("Yahoo", "ic_yahoo");
+        ICON.put("Яндекс", "ic_yandex");
+        ICON.put("Mail.ru", "ic_mailru");
+        ICON.put("Rambler", "ic_rambler");
+        ICON.put("Gogo.ru", "ic_gogo");
+        ICON.put("Qwant", "ic_qwant");
+        ICON.put("Ecosia", "ic_ecosia");
+        ICON.put("Swisscows", "ic_swisscows");
+        ICON.put("Baidu", "ic_baidu");
+        ICON.put("Naver", "ic_naver");
+        ICON.put("Sogou", "ic_sogou");
+        ICON.put("Coc Coc", "ic_coccoc");
     }
 
-    private static void put(String n, String d, String c) {
-        DOMAIN.put(n, d);
-        COLOR.put(n, Color.parseColor(c));
-    }
-
-    private static final ExecutorService IO = Executors.newFixedThreadPool(4);
-    private static final Map<String, Bitmap> CACHE = new HashMap<>();
+    private static final Map<String, Bitmap> MEM = new HashMap<>();
     private static final Handler UI = new Handler(Looper.getMainLooper());
 
     private final MainActivity activity;
@@ -133,6 +105,7 @@ final class HomeScreen {
     private EditText query;
     private String region = "Все";
     private boolean wiki;
+    private int stagger;
 
     HomeScreen(MainActivity activity) {
         this.activity = activity;
@@ -145,6 +118,8 @@ final class HomeScreen {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
         scroll.addView(root, new ViewGroup.LayoutParams(-1, -2));
+        // warm icon cache on background
+        new Thread(this::preloadIcons).start();
     }
 
     View view() { return scroll; }
@@ -152,78 +127,92 @@ final class HomeScreen {
     void refresh() {
         String keep = query == null ? "" : query.getText().toString();
         root.removeAllViews();
+        stagger = 0;
 
-        // ════════════ HEADER ════════════
-        LinearLayout header = new LinearLayout(activity);
-        header.setOrientation(LinearLayout.VERTICAL);
-        header.setPadding(dp(18), dp(28), dp(18), dp(20));
-        header.setBackground(new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{HEADER_A, HEADER_B}));
+        // ── top brand block ─────────────────────────────────
+        LinearLayout hero = new LinearLayout(activity);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setGravity(Gravity.CENTER_HORIZONTAL);
+        hero.setPadding(dp(24), dp(36), dp(24), dp(8));
 
-        // Logo row: magnifier + title
-        LinearLayout logo = new LinearLayout(activity);
-        logo.setOrientation(LinearLayout.HORIZONTAL);
-        logo.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(-2, -2);
+        ImageView logo = new ImageView(activity);
+        logo.setAdjustViewBounds(true);
+        Bitmap logoBmp = assetBitmap("branding/logo.png");
+        if (logoBmp != null) logo.setImageBitmap(logoBmp);
+        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(72), dp(72));
         logoLp.gravity = Gravity.CENTER_HORIZONTAL;
+        hero.addView(logo, logoLp);
 
-        logo.addView(drawMagnifier(dp(40)), new LinearLayout.LayoutParams(dp(40), dp(40)));
-        TextView brand = txt("Open ru Search", 23, Color.WHITE);
-        brand.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        brand.setPadding(dp(12), 0, 0, 0);
-        logo.addView(brand);
-        header.addView(logo, logoLp);
+        TextView title = label("Open Ru Search", 26, TEXT);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, dp(14), 0, 0);
+        hero.addView(title);
 
-        // Search row
+        TextView sub = label("Один запрос — любой поисковик или ИИ", 13, MUTED);
+        sub.setGravity(Gravity.CENTER);
+        sub.setPadding(0, dp(4), 0, 0);
+        hero.addView(sub);
+
+        root.addView(hero);
+        popIn(logo, 0);
+        popIn(title, 40);
+        popIn(sub, 70);
+
+        // ── floating search card ────────────────────────────
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(14), dp(14), dp(14));
+        GradientDrawable cardBg = round(CARD, 22);
+        cardBg.setStroke(dp(1), LINE);
+        card.setBackground(cardBg);
+        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(-1, -2);
+        cardLp.setMargins(dp(16), dp(18), dp(16), 0);
+        root.addView(card, cardLp);
+        slideUp(card, 60);
+
         LinearLayout searchRow = new LinearLayout(activity);
         searchRow.setOrientation(LinearLayout.HORIZONTAL);
         searchRow.setGravity(Gravity.CENTER_VERTICAL);
-        searchRow.setPadding(0, dp(18), 0, 0);
 
         query = new EditText(activity);
         query.setSingleLine(true);
-        query.setHint("Введите запрос для поиска…");
-        query.setTextSize(15);
+        query.setHint("Что ищем?");
+        query.setTextSize(16);
         query.setTextColor(TEXT);
-        query.setHintTextColor(Color.parseColor("#7A8499"));
+        query.setHintTextColor(MUTED);
         query.setText(keep);
-        query.setPadding(dp(16), dp(13), dp(12), dp(13));
+        query.setBackgroundColor(Color.TRANSPARENT);
+        query.setPadding(dp(8), dp(10), dp(8), dp(10));
         query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         query.setOnEditorActionListener((v, a, e) -> { search(); return true; });
-        GradientDrawable qBg = round(Color.parseColor("#12151C"), 16);
-        qBg.setStroke(dp(1), Color.parseColor("#2A3140"));
-        query.setBackground(qBg);
-        searchRow.addView(query, new LinearLayout.LayoutParams(0, dp(50), 1f));
+        searchRow.addView(query, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView go = txt("Найти", 15, Color.WHITE);
-        go.setTypeface(Typeface.DEFAULT_BOLD);
+        TextView go = label("→", 20, Color.BLACK);
         go.setGravity(Gravity.CENTER);
-        go.setPadding(dp(20), 0, dp(20), 0);
-        go.setBackground(round(Color.parseColor("#2196F3"), 16));
+        go.setPadding(dp(16), dp(10), dp(16), dp(10));
+        GradientDrawable goBg = round(ACCENT, 16);
+        go.setBackground(goBg);
         go.setOnClickListener(v -> { pulse(go); search(); });
         press(go);
-        LinearLayout.LayoutParams goLp = new LinearLayout.LayoutParams(-2, dp(50));
-        goLp.leftMargin = dp(10);
-        searchRow.addView(go, goLp);
-        header.addView(searchRow);
+        searchRow.addView(go);
+        card.addView(searchRow);
 
-        // Pinned — right under the search field (as requested)
-        LinearLayout pinRow = new LinearLayout(activity);
-        pinRow.setOrientation(LinearLayout.HORIZONTAL);
-        pinRow.setGravity(Gravity.CENTER_VERTICAL);
-        pinRow.setPadding(0, dp(12), 0, 0);
-        JSONArray pins = pinned();
-        for (int i = 0; i < pins.length(); i++) {
-            int index = i;
-            String site = pins.optString(i);
-            View chip = serviceChip(shortHost(site), site, v -> open("https://" + site));
-            chip.setOnLongClickListener(v -> {
+        // pinned under search inside same card
+        LinearLayout pins = new LinearLayout(activity);
+        pins.setOrientation(LinearLayout.HORIZONTAL);
+        pins.setPadding(0, dp(10), 0, 0);
+        JSONArray list = pinned();
+        for (int i = 0; i < list.length(); i++) {
+            int idx = i;
+            String site = list.optString(i);
+            TextView p = smallChip(shortHost(site), v -> open("https://" + site));
+            p.setOnLongClickListener(v -> {
                 new AlertDialog.Builder(activity)
                         .setMessage("Открепить " + site + "?")
                         .setPositiveButton("Открепить", (d, w) -> {
                             JSONArray u = pinned();
-                            u.remove(index);
+                            u.remove(idx);
                             prefs.edit().putString("pinned", u.toString()).apply();
                             refresh();
                         })
@@ -231,213 +220,148 @@ final class HomeScreen {
                 return true;
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.rightMargin = dp(8);
-            pinRow.addView(chip, lp);
+            lp.rightMargin = dp(6);
+            pins.addView(p, lp);
         }
-        TextView addPin = pill("+", false, v -> addPinned());
-        pinRow.addView(addPin);
+        pins.addView(smallChip("+", v -> addPinned()));
         HorizontalScrollView pinScroll = new HorizontalScrollView(activity);
         pinScroll.setHorizontalScrollBarEnabled(false);
-        pinScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        pinScroll.addView(pinRow);
-        header.addView(pinScroll);
+        pinScroll.addView(pins);
+        card.addView(pinScroll);
 
-        root.addView(header, new ViewGroup.LayoutParams(-1, -2));
-        header.setAlpha(0f);
-        header.setTranslationY(-dp(16));
-        header.animate().alpha(1f).translationY(0).setDuration(380)
-                .setInterpolator(new DecelerateInterpolator()).start();
-
-        // ════════════ BODY ════════════
+        // ── modes + regions ─────────────────────────────────
         LinearLayout body = new LinearLayout(activity);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(16), dp(16), dp(16), dp(36));
+        body.setPadding(dp(16), dp(20), dp(16), dp(40));
+        root.addView(body);
 
-        // Modes
         LinearLayout modes = new LinearLayout(activity);
         modes.setGravity(Gravity.CENTER);
-        modes.addView(pill("Поиск", !wiki, v -> setWiki(false)));
-        View gap = new View(activity);
-        gap.setLayoutParams(new LinearLayout.LayoutParams(dp(8), 1));
-        modes.addView(gap);
-        modes.addView(pill("Википоиск", wiki, v -> setWiki(true)));
+        modes.addView(seg("Поиск", !wiki, v -> setWiki(false)));
+        View sp = new View(activity);
+        sp.setLayoutParams(new LinearLayout.LayoutParams(dp(8), 1));
+        modes.addView(sp);
+        modes.addView(seg("Википоиск", wiki, v -> setWiki(true)));
         body.addView(modes);
+        slideUp(modes, 100);
+
         space(body, 14);
-
-        // Regions
         buildRegions(body);
-        space(body, 16);
+        space(body, 22);
 
-        // Engines — WRAP rows like the mock
-        section(body, "В ПОИСКОВИКАХ");
-        FlowLayout enginesFlow = new FlowLayout(activity);
+        // ── engines grid ────────────────────────────────────
+        section(body, "ПОИСКОВИКИ");
+        GridLayout engGrid = grid(4);
+        int n = 0;
         for (int i = 0; i < activity.engines().size(); i++) {
             MainActivity.Engine e = activity.engines().get(i);
             if (!"Все".equals(region) && !region.equals(e.region)) continue;
             final MainActivity.Engine eng = e;
-            final int idx = i;
-            String domain = DOMAIN.containsKey(e.name) ? DOMAIN.get(e.name) : host(e.template);
-            enginesFlow.addView(serviceChip(e.name, domain, v -> {
-                activity.chooseEngine(idx);
+            final int index = i;
+            String ic = ICON.containsKey(e.name) ? ICON.get(e.name) : "ic_bing";
+            View cell = iconCell(e.name, ic, v -> {
+                activity.chooseEngine(index);
                 searchWith(eng);
-            }));
+            });
+            engGrid.addView(cell, cellParams());
+            staggerIn(cell, n++);
         }
-        body.addView(enginesFlow, new LinearLayout.LayoutParams(-1, -2));
-        space(body, 20);
+        body.addView(engGrid);
+        space(body, 24);
 
-        // AI — WRAP
-        section(body, "ИСКАТЬ В ИИ");
-        FlowLayout aiFlow = new FlowLayout(activity);
+        // ── AI grid ─────────────────────────────────────────
+        section(body, "НЕЙРОСЕТИ");
+        GridLayout aiGrid = grid(4);
+        n = 0;
         for (String[] a : AI) {
-            aiFlow.addView(serviceChip(a[0], a[1], v -> searchAi(a[2])));
+            View cell = iconCell(a[0], a[1], v -> searchAi(a[2]));
+            aiGrid.addView(cell, cellParams());
+            staggerIn(cell, n++);
         }
-        body.addView(aiFlow, new LinearLayout.LayoutParams(-1, -2));
-        space(body, 18);
+        body.addView(aiGrid);
+        space(body, 22);
 
         buildHistory(body);
 
-        TextView tip = txt(
-                "Введите запрос сверху, где есть. Нажмите чип — запрос уйдёт в выбранный сервис.",
-                12, MUTED);
-        tip.setPadding(dp(2), dp(14), dp(2), 0);
+        TextView tip = label("Вкладки · загрузки · меню — в панели сверху", 12, MUTED);
+        tip.setGravity(Gravity.CENTER);
+        tip.setPadding(0, dp(20), 0, 0);
         body.addView(tip);
-
-        root.addView(body, new ViewGroup.LayoutParams(-1, -2));
-        body.setAlpha(0f);
-        body.animate().alpha(1f).setStartDelay(80).setDuration(340).start();
     }
 
-    // ── magnifier logo ──────────────────────────────────────
+    // ── icon cell (app-launcher style) ──────────────────────
 
-    private ImageView drawMagnifier(int size) {
-        ImageView iv = new ImageView(activity);
-        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(bmp);
-        float s = size;
-        Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
-        bg.setColor(Color.parseColor("#42A5F5"));
-        c.drawCircle(s / 2f, s / 2f, s / 2f, bg);
-        Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
-        ring.setStyle(Paint.Style.STROKE);
-        ring.setStrokeWidth(s * 0.085f);
-        ring.setColor(Color.WHITE);
-        ring.setStrokeCap(Paint.Cap.ROUND);
-        float cx = s * 0.42f, cy = s * 0.42f, r = s * 0.22f;
-        c.drawCircle(cx, cy, r, ring);
-        Paint handle = new Paint(Paint.ANTI_ALIAS_FLAG);
-        handle.setStyle(Paint.Style.STROKE);
-        handle.setStrokeWidth(s * 0.1f);
-        handle.setColor(Color.WHITE);
-        handle.setStrokeCap(Paint.Cap.ROUND);
-        c.drawLine(cx + r * 0.7f, cy + r * 0.7f, s * 0.72f, s * 0.72f, handle);
-        iv.setImageBitmap(bmp);
-        return iv;
-    }
+    private View iconCell(String name, String iconKey, View.OnClickListener action) {
+        LinearLayout cell = new LinearLayout(activity);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setGravity(Gravity.CENTER_HORIZONTAL);
+        cell.setPadding(dp(6), dp(10), dp(6), dp(10));
+        cell.setClickable(true);
+        cell.setFocusable(true);
+        cell.setOnClickListener(v -> { pulse(cell); action.onClick(v); });
+        press(cell);
 
-    // ── FlowLayout: wraps chips like the designer mock ──────
-
-    private static final class FlowLayout extends ViewGroup {
-        private final int gapX;
-        private final int gapY;
-
-        FlowLayout(Context ctx) {
-            super(ctx);
-            float d = ctx.getResources().getDisplayMetrics().density;
-            gapX = Math.round(8 * d);
-            gapY = Math.round(8 * d);
-            setClipToPadding(false);
-        }
-
-        @Override
-        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            int width = MeasureSpec.getSize(widthMeasureSpec);
-            int x = 0, y = 0, rowH = 0;
-            int count = getChildCount();
-            for (int i = 0; i < count; i++) {
-                View child = getChildAt(i);
-                if (child.getVisibility() == GONE) continue;
-                measureChild(child, widthMeasureSpec, heightMeasureSpec);
-                int cw = child.getMeasuredWidth();
-                int ch = child.getMeasuredHeight();
-                if (x > 0 && x + cw > width) {
-                    x = 0;
-                    y += rowH + gapY;
-                    rowH = 0;
-                }
-                x += cw + gapX;
-                rowH = Math.max(rowH, ch);
-            }
-            int h = y + rowH;
-            setMeasuredDimension(width, resolveSize(h, heightMeasureSpec));
-        }
-
-        @Override
-        protected void onLayout(boolean changed, int l, int t, int r, int b) {
-            int width = r - l;
-            int x = 0, y = 0, rowH = 0;
-            int count = getChildCount();
-            for (int i = 0; i < count; i++) {
-                View child = getChildAt(i);
-                if (child.getVisibility() == GONE) continue;
-                int cw = child.getMeasuredWidth();
-                int ch = child.getMeasuredHeight();
-                if (x > 0 && x + cw > width) {
-                    x = 0;
-                    y += rowH + gapY;
-                    rowH = 0;
-                }
-                child.layout(x, y, x + cw, y + ch);
-                x += cw + gapX;
-                rowH = Math.max(rowH, ch);
-            }
-        }
-    }
-
-    // ── chips ───────────────────────────────────────────────
-
-    private View serviceChip(String name, String domain, View.OnClickListener action) {
-        LinearLayout chip = new LinearLayout(activity);
-        chip.setOrientation(LinearLayout.HORIZONTAL);
-        chip.setGravity(Gravity.CENTER_VERTICAL);
-        chip.setPadding(dp(10), dp(8), dp(14), dp(8));
-        GradientDrawable bg = round(CHIP, 22);
-        bg.setStroke(dp(1), CHIP_LINE);
-        chip.setBackground(bg);
-        chip.setClickable(true);
-        chip.setFocusable(true);
-        chip.setOnClickListener(v -> { pulse(chip); action.onClick(v); });
-        press(chip);
-
-        FrameLayout box = new FrameLayout(activity);
-        int sz = dp(22);
-        TextView letter = txt(String.valueOf(Character.toUpperCase(name.charAt(0))), 11, Color.WHITE);
-        letter.setTypeface(Typeface.DEFAULT_BOLD);
-        letter.setGravity(Gravity.CENTER);
-        letter.setBackground(round(colorOf(name), 11));
-        box.addView(letter, new FrameLayout.LayoutParams(sz, sz));
         ImageView icon = new ImageView(activity);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        icon.setVisibility(View.INVISIBLE);
-        box.addView(icon, new FrameLayout.LayoutParams(sz, sz));
-        chip.addView(box, new LinearLayout.LayoutParams(sz, sz));
-        if (domain != null && !domain.isEmpty()) loadIcon(domain, icon, letter);
+        Bitmap bmp = assetBitmap("icons/" + iconKey + ".png");
+        if (bmp != null) icon.setImageBitmap(bmp);
+        else {
+            GradientDrawable ph = round(ELEV, 16);
+            icon.setBackground(ph);
+        }
+        cell.addView(icon, new LinearLayout.LayoutParams(dp(48), dp(48)));
 
-        TextView label = txt("  " + name, 13, TEXT);
-        chip.addView(label);
-        return chip;
+        TextView label = label(trim(name, 10), 11, MUTED);
+        label.setGravity(Gravity.CENTER);
+        label.setPadding(0, dp(6), 0, 0);
+        cell.addView(label);
+        return cell;
     }
 
-    private TextView pill(String text, boolean on, View.OnClickListener a) {
-        TextView v = txt(text, 13.5f, on ? Color.WHITE : MUTED);
-        v.setGravity(Gravity.CENTER);
-        v.setPadding(dp(16), dp(9), dp(16), dp(9));
-        GradientDrawable bg = round(on ? ACCENT : CHIP, 22);
-        if (!on) bg.setStroke(dp(1), CHIP_LINE);
-        v.setBackground(bg);
-        v.setOnClickListener(x -> { pulse(v); a.onClick(x); });
-        press(v);
-        return v;
+    private GridLayout grid(int cols) {
+        GridLayout g = new GridLayout(activity);
+        g.setColumnCount(cols);
+        g.setUseDefaultMargins(false);
+        return g;
     }
+
+    private GridLayout.LayoutParams cellParams() {
+        GridLayout.LayoutParams p = new GridLayout.LayoutParams();
+        p.width = 0;
+        p.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        p.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
+        p.setMargins(dp(2), dp(2), dp(2), dp(2));
+        return p;
+    }
+
+    // ── assets ──────────────────────────────────────────────
+
+    private Bitmap assetBitmap(String path) {
+        synchronized (MEM) {
+            if (MEM.containsKey(path)) return MEM.get(path);
+        }
+        try (InputStream in = activity.getAssets().open(path)) {
+            Bitmap b = BitmapFactory.decodeStream(in);
+            synchronized (MEM) { MEM.put(path, b); }
+            return b;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private void preloadIcons() {
+        try {
+            String[] files = activity.getAssets().list("icons");
+            if (files == null) return;
+            for (String f : files) {
+                assetBitmap("icons/" + f);
+            }
+            assetBitmap("branding/logo.png");
+        } catch (IOException ignored) {
+        }
+    }
+
+    // ── regions / history ───────────────────────────────────
 
     private void buildRegions(LinearLayout parent) {
         Set<String> regions = new LinkedHashSet<>();
@@ -447,16 +371,16 @@ final class HomeScreen {
         }
         LinearLayout row = new LinearLayout(activity);
         for (String r : regions) {
-            TextView chip = pill(r, r.equals(region), v -> { region = r; refresh(); });
+            TextView chip = seg(r, r.equals(region), v -> { region = r; refresh(); });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.rightMargin = dp(8);
             row.addView(chip, lp);
         }
         HorizontalScrollView sc = new HorizontalScrollView(activity);
         sc.setHorizontalScrollBarEnabled(false);
-        sc.setOverScrollMode(View.OVER_SCROLL_NEVER);
         sc.addView(row);
         parent.addView(sc);
+        slideUp(sc, 120);
     }
 
     private void buildHistory(LinearLayout parent) {
@@ -464,62 +388,27 @@ final class HomeScreen {
             JSONArray h = new JSONArray(prefs.getString("history", "[]"));
             if (h.length() == 0) return;
             section(parent, "ИСТОРИЯ");
-            FlowLayout flow = new FlowLayout(activity);
-            for (int i = 0; i < Math.min(h.length(), 12); i++) {
+            LinearLayout row = new LinearLayout(activity);
+            for (int i = 0; i < Math.min(h.length(), 10); i++) {
                 String item = h.optString(i);
-                flow.addView(pill(item, false, v -> {
+                TextView chip = smallChip(item, v -> {
                     query.setText(item);
                     query.setSelection(item.length());
                     search();
-                }));
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+                lp.rightMargin = dp(6);
+                row.addView(chip, lp);
             }
-            parent.addView(flow, new LinearLayout.LayoutParams(-1, -2));
+            HorizontalScrollView sc = new HorizontalScrollView(activity);
+            sc.setHorizontalScrollBarEnabled(false);
+            sc.addView(row);
+            parent.addView(sc);
         } catch (JSONException ignored) {
         }
     }
 
-    private void loadIcon(String domain, ImageView target, View letter) {
-        synchronized (CACHE) {
-            Bitmap c = CACHE.get(domain);
-            if (c != null && !c.isRecycled()) {
-                applyIcon(target, letter, c);
-                return;
-            }
-        }
-        IO.execute(() -> {
-            Bitmap bmp = null;
-            try {
-                URL url = new URL("https://www.google.com/s2/favicons?sz=64&domain="
-                        + Uri.encode(domain));
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setConnectTimeout(4000);
-                conn.setReadTimeout(4000);
-                conn.setRequestProperty("User-Agent", "OpenRuSearch/1.1");
-                try (InputStream in = conn.getInputStream()) {
-                    bmp = BitmapFactory.decodeStream(in);
-                }
-            } catch (Exception ignored) {
-            }
-            if (bmp == null || bmp.getWidth() < 16) return;
-            final Bitmap ready = bmp;
-            synchronized (CACHE) { CACHE.put(domain, ready); }
-            UI.post(() -> {
-                if (activity.isFinishing() || activity.isDestroyed()) return;
-                applyIcon(target, letter, ready);
-            });
-        });
-    }
-
-    private void applyIcon(ImageView target, View letter, Bitmap bmp) {
-        target.setImageBitmap(bmp);
-        target.setVisibility(View.VISIBLE);
-        target.setAlpha(0f);
-        target.animate().alpha(1f).setDuration(180).start();
-        letter.animate().alpha(0f).setDuration(140)
-                .withEndAction(() -> letter.setVisibility(View.GONE)).start();
-    }
-
-    // ── search ──────────────────────────────────────────────
+    // ── search logic ────────────────────────────────────────
 
     private void setWiki(boolean v) { wiki = v; refresh(); }
     private String typed() { return query.getText().toString().trim(); }
@@ -566,7 +455,7 @@ final class HomeScreen {
                 HttpURLConnection c = (HttpURLConnection) url.openConnection();
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
-                c.setRequestProperty("User-Agent", "OpenRuSearch/1.1");
+                c.setRequestProperty("User-Agent", "OpenRuSearch/1.2");
                 try (InputStream in = c.getInputStream();
                      Scanner sc = new Scanner(in, StandardCharsets.UTF_8.name())) {
                     org.json.JSONArray found = new org.json.JSONObject(sc.useDelimiter("\\A").next())
@@ -629,12 +518,39 @@ final class HomeScreen {
         }
     }
 
-    // ── helpers ─────────────────────────────────────────────
+    // ── UI helpers + animations ─────────────────────────────
+
+    private TextView seg(String text, boolean on, View.OnClickListener a) {
+        TextView v = label(text, 13.5f, on ? Color.BLACK : MUTED);
+        v.setGravity(Gravity.CENTER);
+        v.setPadding(dp(18), dp(10), dp(18), dp(10));
+        v.setBackground(round(on ? ACCENT : ELEV, 20));
+        if (!on) {
+            GradientDrawable g = round(ELEV, 20);
+            g.setStroke(dp(1), LINE);
+            v.setBackground(g);
+        }
+        v.setOnClickListener(x -> { pulse(v); a.onClick(x); });
+        press(v);
+        return v;
+    }
+
+    private TextView smallChip(String text, View.OnClickListener a) {
+        TextView v = label(text, 12, TEXT);
+        v.setGravity(Gravity.CENTER);
+        v.setPadding(dp(12), dp(7), dp(12), dp(7));
+        GradientDrawable g = round(ELEV, 14);
+        g.setStroke(dp(1), LINE);
+        v.setBackground(g);
+        v.setOnClickListener(x -> { pulse(v); a.onClick(x); });
+        press(v);
+        return v;
+    }
 
     private void section(LinearLayout p, String title) {
-        TextView t = txt(title, 11.5f, MUTED);
+        TextView t = label(title, 11, ACCENT);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setLetterSpacing(0.08f);
+        t.setLetterSpacing(0.12f);
         t.setPadding(dp(2), 0, 0, dp(10));
         p.addView(t);
     }
@@ -643,7 +559,7 @@ final class HomeScreen {
         p.addView(new View(activity), new LinearLayout.LayoutParams(-1, dp(d)));
     }
 
-    private TextView txt(String t, float size, int color) {
+    private TextView label(String t, float size, int color) {
         TextView v = new TextView(activity);
         v.setText(t);
         v.setTextSize(size);
@@ -658,34 +574,47 @@ final class HomeScreen {
         return d;
     }
 
-    private String host(String template) {
-        try {
-            String h = Uri.parse(template.replace("${q}", "x")).getHost();
-            return h == null ? "google.com" : h.replace("www.", "");
-        } catch (Exception e) { return "google.com"; }
-    }
-
     private String shortHost(String site) {
-        if (site == null) return "";
-        return site.replaceFirst("(?i)^www\\.", "");
+        return site == null ? "" : site.replaceFirst("(?i)^www\\.", "");
     }
 
-    private int colorOf(String name) {
-        Integer c = COLOR.get(name);
-        if (c != null) return c;
-        for (Map.Entry<String, Integer> e : COLOR.entrySet())
-            if (name.toLowerCase().contains(e.getKey().toLowerCase())) return e.getValue();
-        float hue = (name.hashCode() & 0xFF) / 255f * 360f;
-        return Color.HSVToColor(new float[]{hue, 0.55f, 0.72f});
+    private String trim(String s, int max) {
+        if (s == null) return "";
+        return s.length() <= max ? s : s.substring(0, max - 1) + "…";
+    }
+
+    private void popIn(View v, int delay) {
+        v.setAlpha(0f);
+        v.setScaleX(0.85f);
+        v.setScaleY(0.85f);
+        v.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(delay)
+                .setDuration(380).setInterpolator(new OvershootInterpolator(1.1f)).start();
+    }
+
+    private void slideUp(View v, int delay) {
+        v.setAlpha(0f);
+        v.setTranslationY(dp(18));
+        v.animate().alpha(1f).translationY(0).setStartDelay(delay)
+                .setDuration(340).setInterpolator(new DecelerateInterpolator()).start();
+    }
+
+    private void staggerIn(View v, int i) {
+        v.setAlpha(0f);
+        v.setTranslationY(dp(16));
+        v.setScaleX(0.9f);
+        v.setScaleY(0.9f);
+        v.animate().alpha(1f).translationY(0).scaleX(1f).scaleY(1f)
+                .setStartDelay(140 + i * 35L).setDuration(300)
+                .setInterpolator(new DecelerateInterpolator()).start();
     }
 
     private void pulse(View v) {
         v.animate().cancel();
         AnimatorSet set = new AnimatorSet();
         set.playTogether(
-                ObjectAnimator.ofFloat(v, View.SCALE_X, 1f, 0.94f, 1f),
-                ObjectAnimator.ofFloat(v, View.SCALE_Y, 1f, 0.94f, 1f));
-        set.setDuration(160);
+                ObjectAnimator.ofFloat(v, View.SCALE_X, 1f, 0.9f, 1f),
+                ObjectAnimator.ofFloat(v, View.SCALE_Y, 1f, 0.9f, 1f));
+        set.setDuration(180);
         set.setInterpolator(new OvershootInterpolator());
         set.start();
     }
@@ -698,10 +627,10 @@ final class HomeScreen {
     private void press(View v) {
         v.setOnTouchListener((view, e) -> {
             if (e.getAction() == MotionEvent.ACTION_DOWN)
-                view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(70).start();
+                view.animate().scaleX(0.95f).scaleY(0.95f).setDuration(70).start();
             else if (e.getAction() == MotionEvent.ACTION_UP
                     || e.getAction() == MotionEvent.ACTION_CANCEL)
-                view.animate().scaleX(1f).scaleY(1f).setDuration(110).start();
+                view.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
             return false;
         });
     }

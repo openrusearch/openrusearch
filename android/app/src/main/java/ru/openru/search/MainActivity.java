@@ -50,9 +50,9 @@ import java.util.regex.Pattern;
 public class MainActivity extends Activity {
     private static final String OFFLINE = "file:///android_asset/Nonet.html";
     private static final int PICK_FILE = 1;
-    private static final int BAR = Color.parseColor("#14171C");
-    private static final int SURFACE = Color.parseColor("#1B1F26");
-    private static final int TEXT = Color.parseColor("#E8EBF0");
+    private static final int BAR = Color.parseColor("#0A0C10");
+    private static final int SURFACE = Color.parseColor("#151A22");
+    private static final int TEXT = Color.parseColor("#F2F5F8");
 
     static class Engine {
         String name;
