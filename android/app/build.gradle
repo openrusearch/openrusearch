@@ -7,14 +7,14 @@ android {
         applicationId 'ru.openru.search'
         minSdk 29
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
     }
 }
 
-// the phone app uses the same start page and engine list as the desktop browser
+// the phone app uses the same engine list and offline page as the desktop browser
 tasks.register('webAssets', Copy) {
-    from(rootProject.file('..')) { include 'start.html', 'Nonet.html', 'engines.js', 'favicon.ico' }
+    from(rootProject.file('..')) { include 'Nonet.html', 'engines.js' }
     into 'src/main/assets'
 }
 preBuild.dependsOn 'webAssets'

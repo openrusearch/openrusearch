@@ -48,21 +48,27 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
-    private static final String HOME = "file:///android_asset/start.html";
     private static final String OFFLINE = "file:///android_asset/Nonet.html";
     private static final int PICK_FILE = 1;
     private static final int BAR = Color.parseColor("#14171C");
     private static final int SURFACE = Color.parseColor("#1B1F26");
     private static final int TEXT = Color.parseColor("#E8EBF0");
 
-    private static class Engine {
+    static class Engine {
         String name;
+        String region;
         String template;
     }
 
-    private final List<WebView> tabs = new ArrayList<>();
+    private static class Tab {
+        WebView web;
+        boolean home = true;
+    }
+
+    private final List<Tab> tabs = new ArrayList<>();
     private final List<Engine> engines = new ArrayList<>();
-    private WebView current;
+    private Tab current;
+    private HomeScreen home;
     private SharedPreferences prefs;
 
     private LinearLayout root;
@@ -79,25 +85,21 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("browser", MODE_PRIVATE);
+        CrashReport.install(this);
         loadEngines();
         buildInterface();
         restoreTabs();
         if (state == null) openFromIntent(getIntent());
+        CrashReport.showLast(this);
     }
 
-    // ---------- interface: everything sits at the bottom, under the thumb ----------
+    // ---------- interface: one panel at the top, the page below it ----------
 
     private void buildInterface() {
         screen = new FrameLayout(this);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BAR);
-
-        pages = new FrameLayout(this);
-        root.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
-
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        root.addView(progress, new LinearLayout.LayoutParams(-1, dp(3)));
 
         address = new EditText(this);
         address.setSingleLine(true);
@@ -106,7 +108,7 @@ public class MainActivity extends Activity {
         address.setTextColor(TEXT);
         address.setHintTextColor(Color.parseColor("#8A93A3"));
         address.setSelectAllOnFocus(true);
-        address.setPadding(dp(18), 0, dp(18), 0);
+        address.setPadding(dp(16), 0, dp(16), 0);
         address.setImeOptions(EditorInfo.IME_ACTION_GO);
         address.setInputType(EditorInfo.TYPE_CLASS_TEXT | EditorInfo.TYPE_TEXT_VARIATION_URI);
         GradientDrawable round = new GradientDrawable();
@@ -114,26 +116,30 @@ public class MainActivity extends Activity {
         round.setCornerRadius(dp(22));
         address.setBackground(round);
         address.setOnEditorActionListener((view, action, event) -> {
-            current.loadUrl(resolve(address.getText().toString()));
-            hideKeyboard();
+            open(resolve(address.getText().toString()));
             return true;
         });
-        LinearLayout.LayoutParams addressParams = new LinearLayout.LayoutParams(-1, dp(44));
-        addressParams.setMargins(dp(10), dp(6), dp(10), 0);
-        root.addView(address, addressParams);
 
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.addView(button("‹", "Назад", v -> {
-            if (current.canGoBack()) current.goBack();
-        }), weight());
-        buttons.addView(button("›", "Вперёд", v -> {
-            if (current.canGoForward()) current.goForward();
-        }), weight());
-        buttons.addView(button("⌂", "Домой", v -> current.loadUrl(HOME)), weight());
+        LinearLayout panel = new LinearLayout(this);
+        panel.setGravity(Gravity.CENTER_VERTICAL);
+        panel.setPadding(dp(2), dp(6), dp(2), dp(6));
+        panel.addView(button("‹", "Назад", v -> back()), new LinearLayout.LayoutParams(dp(38), -1));
+        panel.addView(address, new LinearLayout.LayoutParams(0, dp(44), 1));
+        panel.addView(button("⌂", "Домой", v -> showHome()),
+                new LinearLayout.LayoutParams(dp(40), -1));
         tabsButton = button("1", "Вкладки", v -> showTabs());
-        buttons.addView(tabsButton, weight());
-        buttons.addView(button("⋮", "Меню", v -> showMenu()), weight());
-        root.addView(buttons, new LinearLayout.LayoutParams(-1, dp(52)));
+        panel.addView(tabsButton, new LinearLayout.LayoutParams(dp(46), -1));
+        panel.addView(button("⋮", "Меню", v -> showMenu()),
+                new LinearLayout.LayoutParams(dp(36), -1));
+        root.addView(panel, new LinearLayout.LayoutParams(-1, dp(56)));
+
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        root.addView(progress, new LinearLayout.LayoutParams(-1, dp(3)));
+
+        pages = new FrameLayout(this);
+        root.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
+        home = new HomeScreen(this);
+        pages.addView(home.view(), new FrameLayout.LayoutParams(-1, -1));
 
         screen.addView(root);
         setContentView(screen);
@@ -150,24 +156,24 @@ public class MainActivity extends Activity {
         return view;
     }
 
-    private LinearLayout.LayoutParams weight() {
-        return new LinearLayout.LayoutParams(0, -1, 1);
-    }
-
-    private int dp(int value) {
+    int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
-    private void hideKeyboard() {
-        address.clearFocus();
+    void hideKeyboard() {
+        View focused = getCurrentFocus();
+        if (focused == null) focused = address;
         getSystemService(InputMethodManager.class)
-                .hideSoftInputFromWindow(address.getWindowToken(), 0);
+                .hideSoftInputFromWindow(focused.getWindowToken(), 0);
+        focused.clearFocus();
     }
 
     // ---------- tabs ----------
 
-    private WebView newTab(String url) {
+    private Tab newTab(String url) {
+        Tab tab = new Tab();
         WebView web = new WebView(this);
+        tab.web = web;
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -181,42 +187,77 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(chrome());
         web.setDownloadListener((link, agent, disposition, mime, length) ->
                 download(link, agent, disposition, mime));
-        tabs.add(web);
+        tabs.add(tab);
         pages.addView(web, new FrameLayout.LayoutParams(-1, -1));
-        if (url != null) web.loadUrl(url);
-        select(web);
-        return web;
+        if (url != null && !url.isEmpty()) {
+            tab.home = false;
+            web.loadUrl(url);
+        }
+        select(tab);
+        return tab;
     }
 
-    private void select(WebView web) {
-        current = web;
-        for (WebView tab : tabs) tab.setVisibility(tab == web ? View.VISIBLE : View.GONE);
-        tabsButton.setText("❐ " + tabs.size());
+    private void select(Tab tab) {
+        current = tab;
+        for (Tab other : tabs) {
+            other.web.setVisibility(other == tab && !tab.home ? View.VISIBLE : View.GONE);
+        }
+        home.view().setVisibility(tab.home ? View.VISIBLE : View.GONE);
+        if (tab.home) home.refresh();
+        tabsButton.setText("❐" + tabs.size());
         progress.setVisibility(View.INVISIBLE);
-        showAddress(web.getUrl());
+        address.clearFocus();
+        showAddress(tab.home ? null : tab.web.getUrl());
     }
 
-    private void close(WebView web) {
-        int index = tabs.indexOf(web);
+    /** Loads a page in the current tab. */
+    void open(String url) {
+        hideKeyboard();
+        if (url == null || url.isEmpty()) {
+            showHome();
+            return;
+        }
+        current.web.loadUrl(url);
+        current.home = false;
+        select(current);
+        showAddress(url);
+    }
+
+    private void showHome() {
+        hideKeyboard();
+        current.web.stopLoading();
+        current.home = true;
+        select(current);
+    }
+
+    private void back() {
+        if (current.home) return;
+        if (current.web.canGoBack()) current.web.goBack();
+        else showHome();
+    }
+
+    private void close(Tab tab) {
+        int index = tabs.indexOf(tab);
         if (index < 0) return;
         tabs.remove(index);
-        pages.removeView(web);
-        web.destroy();
-        if (tabs.isEmpty()) newTab(HOME);
-        else select(web == current ? tabs.get(Math.max(0, index - 1)) : current);
+        pages.removeView(tab.web);
+        tab.web.destroy();
+        if (tabs.isEmpty()) newTab(null);
+        else select(tab == current ? tabs.get(Math.max(0, index - 1)) : current);
     }
 
     private void showTabs() {
         String[] names = new String[tabs.size()];
         for (int i = 0; i < names.length; i++) {
-            WebView tab = tabs.get(i);
-            String title = tab.getTitle() == null ? "Новая вкладка" : tab.getTitle();
+            Tab tab = tabs.get(i);
+            String title = tab.home || tab.web.getTitle() == null
+                    ? "Главная" : tab.web.getTitle();
             names[i] = (tab == current ? "● " : "") + title;
         }
         new AlertDialog.Builder(this)
                 .setTitle("Вкладки")
                 .setItems(names, (d, i) -> select(tabs.get(i)))
-                .setPositiveButton("Новая", (d, i) -> newTab(HOME))
+                .setPositiveButton("Новая", (d, i) -> newTab(null))
                 .setNegativeButton("Закрыть текущую", (d, i) -> close(current))
                 .show();
     }
@@ -228,13 +269,16 @@ public class MainActivity extends Activity {
         } catch (JSONException ignored) {
             // damaged data: start with a clean tab
         }
-        if (tabs.isEmpty()) newTab(HOME);
+        if (tabs.isEmpty()) newTab(null);
     }
 
     @Override
     protected void onPause() {
         JSONArray urls = new JSONArray();
-        for (WebView tab : tabs) if (tab.getUrl() != null) urls.put(tab.getUrl());
+        for (Tab tab : tabs) {
+            String url = tab.home ? "" : tab.web.getUrl();
+            if (url != null && !url.startsWith("file:")) urls.put(url);
+        }
         prefs.edit().putString("tabs", urls.toString()).apply();
         super.onPause();
     }
@@ -243,7 +287,7 @@ public class MainActivity extends Activity {
 
     private void showAddress(String url) {
         if (address.hasFocus()) return;
-        if (url == null || url.startsWith(HOME)) {
+        if (url == null) {
             address.setText("");
         } else if (url.startsWith(OFFLINE)) {
             String target = Uri.parse(url).getQueryParameter("u");
@@ -255,14 +299,32 @@ public class MainActivity extends Activity {
 
     private String resolve(String input) {
         String text = input.trim();
-        if (text.isEmpty()) return HOME;
+        if (text.isEmpty()) return "";
         if (text.matches("(?i)^https?://.*")) return text;
         if (text.matches("(?iu)^[a-zа-я0-9-]+(\\.[a-zа-я0-9-]+)+(/\\S*)?$")) {
             return "https://" + text;
         }
-        if (engines.isEmpty()) return "https://www.google.com/search?q=" + Uri.encode(text);
-        int chosen = Math.min(prefs.getInt("engine", 0), engines.size() - 1);
-        return engines.get(chosen).template.replace("${q}", Uri.encode(text));
+        return searchUrl(text);
+    }
+
+    String searchUrl(String query) {
+        Engine engine = engine();
+        String template = engine == null
+                ? "https://www.google.com/search?q=${q}" : engine.template;
+        return template.replace("${q}", Uri.encode(query));
+    }
+
+    Engine engine() {
+        if (engines.isEmpty()) return null;
+        return engines.get(Math.min(prefs.getInt("engine", 0), engines.size() - 1));
+    }
+
+    List<Engine> engines() {
+        return engines;
+    }
+
+    void chooseEngine(int index) {
+        prefs.edit().putInt("engine", index).apply();
     }
 
     // reads the same engines.js the desktop browser uses
@@ -270,12 +332,14 @@ public class MainActivity extends Activity {
         try (InputStream in = getAssets().open("engines.js");
              Scanner scanner = new Scanner(in, StandardCharsets.UTF_8.name())) {
             String source = scanner.useDelimiter("\\A").next();
-            Pattern line = Pattern.compile("name:'([^']+)'.*url:q => `([^`]+)`");
+            Pattern line = Pattern.compile(
+                    "name:'([^']+)',\\s*region:'([^']+)'.*url:q => `([^`]+)`");
             Matcher matcher = line.matcher(source);
             while (matcher.find()) {
                 Engine engine = new Engine();
                 engine.name = matcher.group(1);
-                engine.template = matcher.group(2);
+                engine.region = matcher.group(2);
+                engine.template = matcher.group(3);
                 engines.add(engine);
             }
         } catch (IOException ignored) {
@@ -298,7 +362,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void doUpdateVisitedHistory(WebView view, String url, boolean reload) {
-                if (view == current) showAddress(url);
+                if (view == current.web && !current.home) showAddress(url);
                 if (!reload && url.startsWith("http")) remember("history", view.getTitle(), url);
             }
 
@@ -317,7 +381,7 @@ public class MainActivity extends Activity {
         return new WebChromeClient() {
             @Override
             public void onProgressChanged(WebView view, int value) {
-                if (view != current) return;
+                if (view != current.web || current.home) return;
                 progress.setProgress(value);
                 progress.setVisibility(value < 100 ? View.VISIBLE : View.INVISIBLE);
             }
@@ -326,15 +390,19 @@ public class MainActivity extends Activity {
             public boolean onCreateWindow(WebView view, boolean dialog, boolean gesture,
                                           Message result) {
                 if (!gesture) return false;
-                WebView tab = newTab(null);
-                ((WebView.WebViewTransport) result.obj).setWebView(tab);
+                Tab tab = newTab(null);
+                tab.home = false;
+                select(tab);
+                ((WebView.WebViewTransport) result.obj).setWebView(tab.web);
                 result.sendToTarget();
                 return true;
             }
 
             @Override
             public void onCloseWindow(WebView window) {
-                close(window);
+                for (Tab tab : new ArrayList<>(tabs)) {
+                    if (tab.web == window) close(tab);
+                }
             }
 
             @Override
@@ -431,23 +499,33 @@ public class MainActivity extends Activity {
     // ---------- menu, bookmarks, history ----------
 
     private void showMenu() {
-        String[] items = {"Обновить", "Новая вкладка", "Добавить в закладки", "Закладки",
-                "История", "Поисковик", "Версия для ПК", "Поделиться", "Загрузки"};
+        String[] items = {"Вперёд", "Обновить", "Новая вкладка", "Добавить в закладки",
+                "Закладки", "История", "Версия для ПК", "Поделиться", "Загрузки"};
         new AlertDialog.Builder(this).setItems(items, (dialog, which) -> {
-            String url = current.getUrl();
+            String url = current.home ? null : current.web.getUrl();
             boolean page = url != null && url.startsWith("http");
             switch (which) {
-                case 0: current.reload(); break;
-                case 1: newTab(HOME); break;
-                case 2:
+                case 0:
+                    if (current.home && current.web.getUrl() != null) {
+                        current.home = false;
+                        select(current);
+                    } else if (current.web.canGoForward()) {
+                        current.web.goForward();
+                    }
+                    break;
+                case 1:
+                    if (current.home) home.refresh();
+                    else current.web.reload();
+                    break;
+                case 2: newTab(null); break;
+                case 3:
                     if (page) {
-                        remember("bookmarks", current.getTitle(), url);
+                        remember("bookmarks", current.web.getTitle(), url);
                         toast("Добавлено");
                     }
                     break;
-                case 3: showList("bookmarks", "Закладки"); break;
-                case 4: showList("history", "История"); break;
-                case 5: chooseEngine(); break;
+                case 4: showList("bookmarks", "Закладки"); break;
+                case 5: showList("history", "История"); break;
                 case 6: toggleDesktop(); break;
                 case 7:
                     if (page) {
@@ -462,26 +540,15 @@ public class MainActivity extends Activity {
         }).show();
     }
 
-    private void chooseEngine() {
-        String[] names = new String[engines.size()];
-        for (int i = 0; i < names.length; i++) names[i] = engines.get(i).name;
-        new AlertDialog.Builder(this)
-                .setTitle("Поиск в адресной строке")
-                .setSingleChoiceItems(names, prefs.getInt("engine", 0), (dialog, which) -> {
-                    prefs.edit().putInt("engine", which).apply();
-                    dialog.dismiss();
-                })
-                .show();
-    }
-
     private void toggleDesktop() {
-        WebSettings settings = current.getSettings();
+        WebSettings settings = current.web.getSettings();
         String normal = WebSettings.getDefaultUserAgent(this);
         boolean desktop = !normal.equals(settings.getUserAgentString());
         settings.setUserAgentString(desktop ? normal
                 : normal.replaceAll("\\(Linux;[^)]*\\)", "(X11; Linux x86_64)")
                         .replace(" Mobile", ""));
-        current.reload();
+        if (!current.home) current.web.reload();
+        toast(desktop ? "Мобильная версия" : "Версия для ПК");
     }
 
     private JSONArray saved(String key) {
@@ -521,11 +588,11 @@ public class MainActivity extends Activity {
                 .setNegativeButton("Очистить всё", (d, i) -> prefs.edit().remove(key).apply())
                 .setPositiveButton("Закрыть", null);
         if (names.length == 0) dialog.setMessage("Пока пусто");
-        else dialog.setItems(names, (d, i) -> current.loadUrl(urls[i]));
+        else dialog.setItems(names, (d, i) -> open(urls[i]));
         dialog.show();
     }
 
-    private void toast(String message) {
+    void toast(String message) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
@@ -548,7 +615,7 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (fullscreenView != null) leaveFullscreen();
-        else if (current.canGoBack()) current.goBack();
+        else if (!current.home) back();
         else if (tabs.size() > 1) close(current);
         else super.onBackPressed();
     }
