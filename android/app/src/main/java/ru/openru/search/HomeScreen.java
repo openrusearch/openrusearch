@@ -3,11 +3,15 @@ package ru.openru.search;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.app.AlertDialog;
+import android.app.DownloadManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -21,7 +25,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
-import android.widget.GridLayout;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -43,372 +47,498 @@ import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-/**
- * Fully redesigned start screen — teal accent, grid of mono icons,
- * white-circle blue magnifier logo, custom assets, motion.
- */
 final class HomeScreen {
 
-    private static final int BG = Color.parseColor("#07090C");
-    private static final int CARD = Color.parseColor("#12161C");
-    private static final int ELEV = Color.parseColor("#1A2029");
-    private static final int LINE = Color.parseColor("#2A3340");
-    private static final int TEXT = Color.parseColor("#F2F5F8");
-    private static final int MUTED = Color.parseColor("#7E8A9A");
-    private static final int ACCENT = Color.parseColor("#00C9A7");
-    private static final int ACCENT_DIM = Color.parseColor("#009E84");
+    private static final int BG = Color.parseColor("#0A0E14");
+    private static final int CARD = Color.parseColor("#121821");
+    private static final int ELEV = Color.parseColor("#1A2230");
+    private static final int LINE = Color.parseColor("#2A3548");
+    private static final int TEXT = Color.parseColor("#F0F4FA");
+    private static final int MUTED = Color.parseColor("#8B9BB0");
+    private static final int BLUE = Color.parseColor("#1A73E8");
+    private static final int BLUE_SOFT = Color.parseColor("#3D8BFF");
 
     private static final String[][] AI = {
-            {"ChatGPT", "ic_chatgpt", "https://chatgpt.com/?q=${q}"},
-            {"Google AI", "ic_googleai", "https://www.google.com/search?udm=50&q=${q}"},
-            {"Claude", "ic_claude", "https://claude.ai/new?q=${q}"},
-            {"Gemini", "ic_gemini", "https://gemini.google.com/app"},
-            {"Copilot", "ic_copilot", "https://copilot.microsoft.com/?q=${q}"},
-            {"Grok", "ic_grok", "https://grok.com/?q=${q}"},
-            {"DeepSeek", "ic_deepseek", "https://chat.deepseek.com/"},
-            {"Le Chat", "ic_lechat", "https://chat.mistral.ai/chat?q=${q}"},
-            {"Алиса", "ic_alice", "https://alice.yandex.ru/"},
-            {"GigaChat", "ic_gigachat", "https://giga.chat/"},
+            {"ChatGPT", "chatgpt.com", "https://chatgpt.com/?q=${q}"},
+            {"Google AI", "google.com", "https://www.google.com/search?udm=50&q=${q}"},
+            {"Claude", "claude.ai", "https://claude.ai/new?q=${q}"},
+            {"Gemini", "gemini.google.com", "https://gemini.google.com/app"},
+            {"Copilot", "copilot.microsoft.com", "https://copilot.microsoft.com/?q=${q}"},
+            {"Grok", "grok.com", "https://grok.com/?q=${q}"},
+            {"DeepSeek", "deepseek.com", "https://chat.deepseek.com/"},
+            {"Le Chat", "mistral.ai", "https://chat.mistral.ai/chat?q=${q}"},
+            {"Алиса", "alice.yandex.ru", "https://alice.yandex.ru/"},
+            {"GigaChat", "giga.chat", "https://giga.chat/"},
     };
 
-    private static final Map<String, String> ICON = new HashMap<>();
+    private static final Map<String, String> DOMAIN = new HashMap<>();
     static {
-        ICON.put("Google", "ic_google");
-        ICON.put("Bing", "ic_bing");
-        ICON.put("DuckDuckGo", "ic_duck");
-        ICON.put("Brave Search", "ic_brave");
-        ICON.put("Startpage", "ic_startpage");
-        ICON.put("Mojeek", "ic_mojeek");
-        ICON.put("Kagi", "ic_kagi");
-        ICON.put("Yahoo", "ic_yahoo");
-        ICON.put("Яндекс", "ic_yandex");
-        ICON.put("Mail.ru", "ic_mailru");
-        ICON.put("Rambler", "ic_rambler");
-        ICON.put("Gogo.ru", "ic_gogo");
-        ICON.put("Qwant", "ic_qwant");
-        ICON.put("Ecosia", "ic_ecosia");
-        ICON.put("Swisscows", "ic_swisscows");
-        ICON.put("Baidu", "ic_baidu");
-        ICON.put("Naver", "ic_naver");
-        ICON.put("Sogou", "ic_sogou");
-        ICON.put("Coc Coc", "ic_coccoc");
+        DOMAIN.put("Google", "google.com");
+        DOMAIN.put("Bing", "bing.com");
+        DOMAIN.put("DuckDuckGo", "duckduckgo.com");
+        DOMAIN.put("Brave Search", "search.brave.com");
+        DOMAIN.put("Startpage", "startpage.com");
+        DOMAIN.put("Mojeek", "mojeek.com");
+        DOMAIN.put("Kagi", "kagi.com");
+        DOMAIN.put("Yahoo", "search.yahoo.com");
+        DOMAIN.put("Яндекс", "yandex.ru");
+        DOMAIN.put("Mail.ru", "mail.ru");
+        DOMAIN.put("Rambler", "rambler.ru");
+        DOMAIN.put("Gogo.ru", "gogo.ru");
+        DOMAIN.put("Qwant", "qwant.com");
+        DOMAIN.put("Ecosia", "ecosia.org");
+        DOMAIN.put("Swisscows", "swisscows.com");
+        DOMAIN.put("Baidu", "baidu.com");
+        DOMAIN.put("Naver", "naver.com");
+        DOMAIN.put("Sogou", "sogou.com");
+        DOMAIN.put("Coc Coc", "coccoc.com");
+        DOMAIN.put("Seznam", "seznam.cz");
     }
 
-    private static final Map<String, Bitmap> MEM = new HashMap<>();
+    private static final ExecutorService IO = Executors.newFixedThreadPool(4);
+    private static final Map<String, Bitmap> CACHE = new HashMap<>();
     private static final Handler UI = new Handler(Looper.getMainLooper());
 
     private final MainActivity activity;
     private final SharedPreferences prefs;
-    private final ScrollView scroll;
-    private final LinearLayout root;
+    private final FrameLayout host;
     private EditText query;
     private String region = "Все";
     private boolean wiki;
-    private int stagger;
+    private boolean chatMode;
 
     HomeScreen(MainActivity activity) {
         this.activity = activity;
         prefs = activity.getSharedPreferences("home", Context.MODE_PRIVATE);
-        scroll = new ScrollView(activity);
-        scroll.setBackgroundColor(BG);
-        scroll.setFillViewport(true);
-        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        root = new LinearLayout(activity);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG);
-        scroll.addView(root, new ViewGroup.LayoutParams(-1, -2));
-        // warm icon cache on background
-        new Thread(this::preloadIcons).start();
+        chatMode = prefs.getBoolean("chat_mode", false);
+        host = new FrameLayout(activity);
+        host.setBackgroundColor(BG);
     }
 
-    View view() { return scroll; }
+    View view() { return host; }
 
     void refresh() {
+        chatMode = prefs.getBoolean("chat_mode", false);
         String keep = query == null ? "" : query.getText().toString();
-        root.removeAllViews();
-        stagger = 0;
+        host.removeAllViews();
+        if (chatMode) buildChat(keep);
+        else buildClassic(keep);
+    }
 
-        // ── top brand block ─────────────────────────────────
-        LinearLayout hero = new LinearLayout(activity);
-        hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setGravity(Gravity.CENTER_HORIZONTAL);
-        hero.setPadding(dp(24), dp(36), dp(24), dp(8));
+    // ── CLASSIC ─────────────────────────────────────────────
 
-        ImageView logo = new ImageView(activity);
-        logo.setAdjustViewBounds(true);
-        Bitmap logoBmp = assetBitmap("branding/logo.png");
-        if (logoBmp != null) logo.setImageBitmap(logoBmp);
-        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(72), dp(72));
-        logoLp.gravity = Gravity.CENTER_HORIZONTAL;
-        hero.addView(logo, logoLp);
+    private void buildClassic(String keep) {
+        ScrollView scroll = new ScrollView(activity);
+        scroll.setFillViewport(true);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout root = col();
+        root.setBackgroundColor(BG);
+        scroll.addView(root, lp(-1, -2));
+        host.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
 
-        TextView title = label("Open Ru Search", 26, TEXT);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(0, dp(14), 0, 0);
-        hero.addView(title);
+        LinearLayout top = row();
+        top.setPadding(dp(16), dp(18), dp(16), dp(8));
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(logoView(dp(36)), lp(dp(36), dp(36)));
+        TextView brand = label("Open Ru Search", 18, TEXT);
+        brand.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        brand.setPadding(dp(10), 0, 0, 0);
+        top.addView(brand, weight(1));
+        top.addView(textBtn("⚙", v -> openSettings()));
+        root.addView(top);
 
-        TextView sub = label("Один запрос — любой поисковик или ИИ", 13, MUTED);
+        LinearLayout card = col();
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable cbg = round(CARD, 20);
+        cbg.setStroke(dp(1), LINE);
+        card.setBackground(cbg);
+        LinearLayout.LayoutParams clp = lp(-1, -2);
+        clp.setMargins(dp(16), dp(8), dp(16), 0);
+        root.addView(card, clp);
+
+        LinearLayout srow = row();
+        srow.setGravity(Gravity.CENTER_VERTICAL);
+        query = field(keep);
+        srow.addView(query, weight(1));
+        srow.addView(pill("Найти", true, v -> search()));
+        card.addView(srow);
+        card.addView(pinnedRow());
+
+        LinearLayout body = col();
+        body.setPadding(dp(16), dp(16), dp(16), dp(40));
+        root.addView(body);
+
+        LinearLayout modes = row();
+        modes.setGravity(Gravity.CENTER);
+        modes.addView(pill("Поиск", !wiki, v -> setWiki(false)));
+        modes.addView(gap(8));
+        modes.addView(pill("Википоиск", wiki, v -> setWiki(true)));
+        body.addView(modes);
+        space(body, 12);
+        regions(body);
+        space(body, 18);
+
+        section(body, "В ПОИСКОВИКАХ");
+        body.addView(engineFlow());
+        space(body, 20);
+        section(body, "ИСКАТЬ В ИИ");
+        body.addView(aiFlow());
+        space(body, 16);
+        history(body);
+        fade(scroll);
+    }
+
+    // ── CHAT MODE ───────────────────────────────────────────
+
+    private void buildChat(String keep) {
+        LinearLayout root = col();
+        root.setBackgroundColor(BG);
+        host.addView(root, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout top = row();
+        top.setPadding(dp(12), dp(12), dp(12), dp(8));
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView burger = label("☰", 22, MUTED);
+        burger.setPadding(dp(10), dp(8), dp(10), dp(8));
+        burger.setOnClickListener(v -> openSettings());
+        top.addView(burger);
+        top.addView(new View(activity), weight(1));
+        top.addView(textBtn("⚙", v -> openSettings()));
+        root.addView(top);
+
+        LinearLayout center = col();
+        center.setGravity(Gravity.CENTER);
+        center.setPadding(dp(24), 0, dp(24), 0);
+        ImageView logo = logoView(dp(68));
+        LinearLayout.LayoutParams llp = lp(dp(68), dp(68));
+        llp.gravity = Gravity.CENTER_HORIZONTAL;
+        center.addView(logo, llp);
+        TextView hi = label("Здравствуйте.\nЧем могу помочь?", 24, TEXT);
+        hi.setGravity(Gravity.CENTER);
+        hi.setPadding(0, dp(22), 0, 0);
+        hi.setLineSpacing(dp(4), 1f);
+        center.addView(hi);
+        TextView sub = label("Выберите поисковик внизу и введите запрос", 13, MUTED);
         sub.setGravity(Gravity.CENTER);
-        sub.setPadding(0, dp(4), 0, 0);
-        hero.addView(sub);
+        sub.setPadding(0, dp(12), 0, 0);
+        center.addView(sub);
+        root.addView(center, weight(1));
+        pop(logo);
+        pop(hi);
 
-        root.addView(hero);
-        popIn(logo, 0);
-        popIn(title, 40);
-        popIn(sub, 70);
+        LinearLayout dock = col();
+        dock.setPadding(dp(10), dp(8), dp(10), dp(12));
+        GradientDrawable dbg = round(Color.parseColor("#161C26"), 28);
+        dbg.setStroke(dp(1), LINE);
+        dock.setBackground(dbg);
+        LinearLayout.LayoutParams dlp = lp(-1, -2);
+        dlp.setMargins(dp(12), 0, dp(12), dp(14));
+        root.addView(dock, dlp);
 
-        // ── floating search card ────────────────────────────
-        LinearLayout card = new LinearLayout(activity);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(14), dp(14), dp(14), dp(14));
-        GradientDrawable cardBg = round(CARD, 22);
-        cardBg.setStroke(dp(1), LINE);
-        card.setBackground(cardBg);
-        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(-1, -2);
-        cardLp.setMargins(dp(16), dp(18), dp(16), 0);
-        root.addView(card, cardLp);
-        slideUp(card, 60);
+        query = field(keep);
+        query.setHint("Напишите запрос для поиска…");
+        query.setPadding(dp(16), dp(14), dp(16), dp(8));
+        dock.addView(query);
 
-        LinearLayout searchRow = new LinearLayout(activity);
-        searchRow.setOrientation(LinearLayout.HORIZONTAL);
-        searchRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout tools = row();
+        tools.setGravity(Gravity.CENTER_VERTICAL);
+        tools.setPadding(dp(6), dp(4), dp(6), dp(8));
 
-        query = new EditText(activity);
-        query.setSingleLine(true);
-        query.setHint("Что ищем?");
-        query.setTextSize(16);
-        query.setTextColor(TEXT);
-        query.setHintTextColor(MUTED);
-        query.setText(keep);
-        query.setBackgroundColor(Color.TRANSPARENT);
-        query.setPadding(dp(8), dp(10), dp(8), dp(10));
-        query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        query.setOnEditorActionListener((v, a, e) -> { search(); return true; });
-        searchRow.addView(query, new LinearLayout.LayoutParams(0, -2, 1f));
+        MainActivity.Engine eng = activity.engine();
+        String name = eng == null ? "Google" : eng.name;
+        View engChip = makeChip(name + "  ▾", domainOf(name), v -> pickEngine());
+        tools.addView(engChip);
+        tools.addView(new View(activity), weight(1));
 
-        TextView go = label("→", 20, Color.BLACK);
-        go.setGravity(Gravity.CENTER);
-        go.setPadding(dp(16), dp(10), dp(16), dp(10));
-        GradientDrawable goBg = round(ACCENT, 16);
-        go.setBackground(goBg);
-        go.setOnClickListener(v -> { pulse(go); search(); });
-        press(go);
-        searchRow.addView(go);
-        card.addView(searchRow);
+        TextView web = label("Поиск", 13, Color.WHITE);
+        web.setGravity(Gravity.CENTER);
+        web.setPadding(dp(16), dp(10), dp(16), dp(10));
+        web.setBackground(round(BLUE, 20));
+        web.setOnClickListener(v -> { pulse(web); search(); });
+        press(web);
+        tools.addView(web);
+        tools.addView(gap(8));
 
-        // pinned under search inside same card
-        LinearLayout pins = new LinearLayout(activity);
-        pins.setOrientation(LinearLayout.HORIZONTAL);
-        pins.setPadding(0, dp(10), 0, 0);
-        JSONArray list = pinned();
-        for (int i = 0; i < list.length(); i++) {
-            int idx = i;
-            String site = list.optString(i);
-            TextView p = smallChip(shortHost(site), v -> open("https://" + site));
-            p.setOnLongClickListener(v -> {
+        TextView send = label("➤", 18, Color.WHITE);
+        send.setGravity(Gravity.CENTER);
+        send.setPadding(dp(14), dp(10), dp(14), dp(10));
+        send.setBackground(round(BLUE_SOFT, 20));
+        send.setOnClickListener(v -> { pulse(send); search(); });
+        press(send);
+        tools.addView(send);
+        dock.addView(tools);
+        slide(dock);
+    }
+
+    private void pickEngine() {
+        List<MainActivity.Engine> list = activity.engines();
+        if (list.isEmpty()) return;
+        String[] names = new String[list.size()];
+        for (int i = 0; i < list.size(); i++) names[i] = list.get(i).name;
+        new AlertDialog.Builder(activity)
+                .setTitle("Поисковик")
+                .setItems(names, (d, i) -> {
+                    activity.chooseEngine(i);
+                    refresh();
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    // ── SETTINGS ────────────────────────────────────────────
+
+    void openSettings() {
+        boolean chat = prefs.getBoolean("chat_mode", false);
+        new AlertDialog.Builder(activity)
+                .setTitle("Настройки")
+                .setSingleChoiceItems(
+                        new String[]{"Классический интерфейс", "Чат (поиск как диалог)"},
+                        chat ? 1 : 0,
+                        (d, which) -> prefs.edit().putBoolean("chat_mode", which == 1).apply())
+                .setPositiveButton("Готово", (d, w) -> refresh())
+                .setNeutralButton("Загрузки", (d, w) -> {
+                    try {
+                        activity.startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS));
+                    } catch (Exception e) {
+                        activity.toast("Нет приложения загрузок");
+                    }
+                })
+                .setNegativeButton("История", (d, w) -> showHistoryDialog())
+                .show();
+    }
+
+    private void showHistoryDialog() {
+        try {
+            JSONArray h = new JSONArray(prefs.getString("history", "[]"));
+            if (h.length() == 0) {
+                activity.toast("История пуста");
+                return;
+            }
+            String[] items = new String[Math.min(h.length(), 20)];
+            for (int i = 0; i < items.length; i++) items[i] = h.optString(i);
+            new AlertDialog.Builder(activity)
+                    .setTitle("История")
+                    .setItems(items, (x, i) -> {
+                        if (query != null) {
+                            query.setText(items[i]);
+                            search();
+                        }
+                    })
+                    .setNegativeButton("Очистить", (x, y) -> {
+                        prefs.edit().remove("history").apply();
+                        refresh();
+                    })
+                    .show();
+        } catch (JSONException ignored) {
+        }
+    }
+
+    // ── FLOWS ───────────────────────────────────────────────
+
+    private View engineFlow() {
+        FlowLayout flow = new FlowLayout(activity);
+        for (int i = 0; i < activity.engines().size(); i++) {
+            MainActivity.Engine e = activity.engines().get(i);
+            if (!"Все".equals(region) && !region.equals(e.region)) continue;
+            final MainActivity.Engine eng = e;
+            final int idx = i;
+            flow.addView(makeChip(e.name, domainOf(e.name, e.template), v -> {
+                activity.chooseEngine(idx);
+                searchWith(eng);
+            }));
+        }
+        return flow;
+    }
+
+    private View aiFlow() {
+        FlowLayout flow = new FlowLayout(activity);
+        for (String[] a : AI) {
+            flow.addView(makeChip(a[0], a[1], v -> searchAi(a[2])));
+        }
+        return flow;
+    }
+
+    private View makeChip(String name, String domain, View.OnClickListener action) {
+        LinearLayout chip = row();
+        chip.setGravity(Gravity.CENTER_VERTICAL);
+        chip.setPadding(dp(10), dp(8), dp(14), dp(8));
+        GradientDrawable bg = round(ELEV, 22);
+        bg.setStroke(dp(1), LINE);
+        chip.setBackground(bg);
+        chip.setOnClickListener(v -> { pulse(chip); action.onClick(v); });
+        press(chip);
+
+        FrameLayout box = new FrameLayout(activity);
+        int sz = dp(22);
+        TextView letter = label(String.valueOf(Character.toUpperCase(name.charAt(0))), 11, Color.WHITE);
+        letter.setGravity(Gravity.CENTER);
+        letter.setTypeface(Typeface.DEFAULT_BOLD);
+        letter.setBackground(round(BLUE, 11));
+        box.addView(letter, new FrameLayout.LayoutParams(sz, sz));
+        ImageView icon = new ImageView(activity);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        icon.setVisibility(View.INVISIBLE);
+        box.addView(icon, new FrameLayout.LayoutParams(sz, sz));
+        chip.addView(box, lp(sz, sz));
+        if (domain != null && !domain.isEmpty()) loadFavicon(domain, icon, letter);
+
+        TextView txt = label("  " + name, 13, TEXT);
+        chip.addView(txt);
+        return chip;
+    }
+
+    private View pinnedRow() {
+        LinearLayout row = row();
+        row.setPadding(0, dp(10), 0, 0);
+        JSONArray sites = pinned();
+        for (int i = 0; i < sites.length(); i++) {
+            int index = i;
+            String site = sites.optString(i);
+            View chip = makeChip(shortHost(site), site, v -> open("https://" + site));
+            chip.setOnLongClickListener(v -> {
                 new AlertDialog.Builder(activity)
                         .setMessage("Открепить " + site + "?")
                         .setPositiveButton("Открепить", (d, w) -> {
                             JSONArray u = pinned();
-                            u.remove(idx);
+                            u.remove(index);
                             prefs.edit().putString("pinned", u.toString()).apply();
                             refresh();
                         })
                         .setNegativeButton("Отмена", null).show();
                 return true;
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.rightMargin = dp(6);
-            pins.addView(p, lp);
+            LinearLayout.LayoutParams p = lp(-2, -2);
+            p.rightMargin = dp(8);
+            row.addView(chip, p);
         }
-        pins.addView(smallChip("+", v -> addPinned()));
-        HorizontalScrollView pinScroll = new HorizontalScrollView(activity);
-        pinScroll.setHorizontalScrollBarEnabled(false);
-        pinScroll.addView(pins);
-        card.addView(pinScroll);
-
-        // ── modes + regions ─────────────────────────────────
-        LinearLayout body = new LinearLayout(activity);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(16), dp(20), dp(16), dp(40));
-        root.addView(body);
-
-        LinearLayout modes = new LinearLayout(activity);
-        modes.setGravity(Gravity.CENTER);
-        modes.addView(seg("Поиск", !wiki, v -> setWiki(false)));
-        View sp = new View(activity);
-        sp.setLayoutParams(new LinearLayout.LayoutParams(dp(8), 1));
-        modes.addView(sp);
-        modes.addView(seg("Википоиск", wiki, v -> setWiki(true)));
-        body.addView(modes);
-        slideUp(modes, 100);
-
-        space(body, 14);
-        buildRegions(body);
-        space(body, 22);
-
-        // ── engines grid ────────────────────────────────────
-        section(body, "ПОИСКОВИКИ");
-        GridLayout engGrid = grid(4);
-        int n = 0;
-        for (int i = 0; i < activity.engines().size(); i++) {
-            MainActivity.Engine e = activity.engines().get(i);
-            if (!"Все".equals(region) && !region.equals(e.region)) continue;
-            final MainActivity.Engine eng = e;
-            final int index = i;
-            String ic = ICON.containsKey(e.name) ? ICON.get(e.name) : "ic_bing";
-            View cell = iconCell(e.name, ic, v -> {
-                activity.chooseEngine(index);
-                searchWith(eng);
-            });
-            engGrid.addView(cell, cellParams());
-            staggerIn(cell, n++);
-        }
-        body.addView(engGrid);
-        space(body, 24);
-
-        // ── AI grid ─────────────────────────────────────────
-        section(body, "НЕЙРОСЕТИ");
-        GridLayout aiGrid = grid(4);
-        n = 0;
-        for (String[] a : AI) {
-            View cell = iconCell(a[0], a[1], v -> searchAi(a[2]));
-            aiGrid.addView(cell, cellParams());
-            staggerIn(cell, n++);
-        }
-        body.addView(aiGrid);
-        space(body, 22);
-
-        buildHistory(body);
-
-        TextView tip = label("Вкладки · загрузки · меню — в панели сверху", 12, MUTED);
-        tip.setGravity(Gravity.CENTER);
-        tip.setPadding(0, dp(20), 0, 0);
-        body.addView(tip);
+        row.addView(pill("+", false, v -> addPinned()));
+        HorizontalScrollView sc = new HorizontalScrollView(activity);
+        sc.setHorizontalScrollBarEnabled(false);
+        sc.addView(row);
+        return sc;
     }
 
-    // ── icon cell (app-launcher style) ──────────────────────
-
-    private View iconCell(String name, String iconKey, View.OnClickListener action) {
-        LinearLayout cell = new LinearLayout(activity);
-        cell.setOrientation(LinearLayout.VERTICAL);
-        cell.setGravity(Gravity.CENTER_HORIZONTAL);
-        cell.setPadding(dp(6), dp(10), dp(6), dp(10));
-        cell.setClickable(true);
-        cell.setFocusable(true);
-        cell.setOnClickListener(v -> { pulse(cell); action.onClick(v); });
-        press(cell);
-
-        ImageView icon = new ImageView(activity);
-        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        Bitmap bmp = assetBitmap("icons/" + iconKey + ".png");
-        if (bmp != null) icon.setImageBitmap(bmp);
-        else {
-            GradientDrawable ph = round(ELEV, 16);
-            icon.setBackground(ph);
+    private void regions(LinearLayout parent) {
+        Set<String> set = new LinkedHashSet<>();
+        set.add("Все");
+        for (MainActivity.Engine e : activity.engines()) {
+            if (e.region != null && !e.region.isEmpty()) set.add(e.region);
         }
-        cell.addView(icon, new LinearLayout.LayoutParams(dp(48), dp(48)));
-
-        TextView label = label(trim(name, 10), 11, MUTED);
-        label.setGravity(Gravity.CENTER);
-        label.setPadding(0, dp(6), 0, 0);
-        cell.addView(label);
-        return cell;
+        LinearLayout row = row();
+        for (String r : set) {
+            TextView chip = pill(r, r.equals(region), v -> { region = r; refresh(); });
+            LinearLayout.LayoutParams p = lp(-2, -2);
+            p.rightMargin = dp(8);
+            row.addView(chip, p);
+        }
+        HorizontalScrollView sc = new HorizontalScrollView(activity);
+        sc.setHorizontalScrollBarEnabled(false);
+        sc.addView(row);
+        parent.addView(sc);
     }
 
-    private GridLayout grid(int cols) {
-        GridLayout g = new GridLayout(activity);
-        g.setColumnCount(cols);
-        g.setUseDefaultMargins(false);
-        return g;
+    private void history(LinearLayout parent) {
+        try {
+            JSONArray h = new JSONArray(prefs.getString("history", "[]"));
+            if (h.length() == 0) return;
+            section(parent, "ИСТОРИЯ");
+            FlowLayout flow = new FlowLayout(activity);
+            for (int i = 0; i < Math.min(h.length(), 12); i++) {
+                String item = h.optString(i);
+                flow.addView(pill(item, false, v -> {
+                    query.setText(item);
+                    query.setSelection(item.length());
+                    search();
+                }));
+            }
+            parent.addView(flow);
+        } catch (JSONException ignored) {
+        }
     }
 
-    private GridLayout.LayoutParams cellParams() {
-        GridLayout.LayoutParams p = new GridLayout.LayoutParams();
-        p.width = 0;
-        p.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-        p.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
-        p.setMargins(dp(2), dp(2), dp(2), dp(2));
-        return p;
+    // ── LOGO / FAVICONS ─────────────────────────────────────
+
+    private ImageView logoView(int size) {
+        ImageView iv = new ImageView(activity);
+        Bitmap b = assetBitmap("branding/logo.png");
+        if (b == null) b = drawLogo(size);
+        iv.setImageBitmap(b);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        return iv;
     }
 
-    // ── assets ──────────────────────────────────────────────
+    private Bitmap drawLogo(int size) {
+        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(size * 0.09f);
+        p.setColor(BLUE_SOFT);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        float cx = size * 0.42f, cy = size * 0.42f, r = size * 0.26f;
+        c.drawCircle(cx, cy, r, p);
+        c.drawLine(cx + r * 0.68f, cy + r * 0.68f, size * 0.82f, size * 0.82f, p);
+        return bmp;
+    }
 
     private Bitmap assetBitmap(String path) {
-        synchronized (MEM) {
-            if (MEM.containsKey(path)) return MEM.get(path);
+        synchronized (CACHE) {
+            if (CACHE.containsKey(path)) return CACHE.get(path);
         }
         try (InputStream in = activity.getAssets().open(path)) {
             Bitmap b = BitmapFactory.decodeStream(in);
-            synchronized (MEM) { MEM.put(path, b); }
+            synchronized (CACHE) { CACHE.put(path, b); }
             return b;
         } catch (IOException e) {
             return null;
         }
     }
 
-    private void preloadIcons() {
-        try {
-            String[] files = activity.getAssets().list("icons");
-            if (files == null) return;
-            for (String f : files) {
-                assetBitmap("icons/" + f);
+    private void loadFavicon(String domain, ImageView target, View letter) {
+        synchronized (CACHE) {
+            Bitmap c = CACHE.get("fav:" + domain);
+            if (c != null && !c.isRecycled()) {
+                applyIcon(target, letter, c);
+                return;
             }
-            assetBitmap("branding/logo.png");
-        } catch (IOException ignored) {
         }
-    }
-
-    // ── regions / history ───────────────────────────────────
-
-    private void buildRegions(LinearLayout parent) {
-        Set<String> regions = new LinkedHashSet<>();
-        regions.add("Все");
-        for (MainActivity.Engine e : activity.engines()) {
-            if (e.region != null && !e.region.isEmpty()) regions.add(e.region);
-        }
-        LinearLayout row = new LinearLayout(activity);
-        for (String r : regions) {
-            TextView chip = seg(r, r.equals(region), v -> { region = r; refresh(); });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.rightMargin = dp(8);
-            row.addView(chip, lp);
-        }
-        HorizontalScrollView sc = new HorizontalScrollView(activity);
-        sc.setHorizontalScrollBarEnabled(false);
-        sc.addView(row);
-        parent.addView(sc);
-        slideUp(sc, 120);
-    }
-
-    private void buildHistory(LinearLayout parent) {
-        try {
-            JSONArray h = new JSONArray(prefs.getString("history", "[]"));
-            if (h.length() == 0) return;
-            section(parent, "ИСТОРИЯ");
-            LinearLayout row = new LinearLayout(activity);
-            for (int i = 0; i < Math.min(h.length(), 10); i++) {
-                String item = h.optString(i);
-                TextView chip = smallChip(item, v -> {
-                    query.setText(item);
-                    query.setSelection(item.length());
-                    search();
-                });
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-                lp.rightMargin = dp(6);
-                row.addView(chip, lp);
+        IO.execute(() -> {
+            Bitmap bmp = null;
+            try {
+                URL url = new URL("https://www.google.com/s2/favicons?sz=64&domain="
+                        + Uri.encode(domain));
+                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn.setConnectTimeout(4000);
+                conn.setReadTimeout(4000);
+                conn.setRequestProperty("User-Agent", "OpenRuSearch/1.3");
+                try (InputStream in = conn.getInputStream()) {
+                    bmp = BitmapFactory.decodeStream(in);
+                }
+            } catch (Exception ignored) {
             }
-            HorizontalScrollView sc = new HorizontalScrollView(activity);
-            sc.setHorizontalScrollBarEnabled(false);
-            sc.addView(row);
-            parent.addView(sc);
-        } catch (JSONException ignored) {
-        }
+            if (bmp == null || bmp.getWidth() < 16) return;
+            final Bitmap ready = bmp;
+            synchronized (CACHE) { CACHE.put("fav:" + domain, ready); }
+            UI.post(() -> {
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                applyIcon(target, letter, ready);
+            });
+        });
     }
 
-    // ── search logic ────────────────────────────────────────
+    private void applyIcon(ImageView target, View letter, Bitmap bmp) {
+        target.setImageBitmap(bmp);
+        target.setVisibility(View.VISIBLE);
+        target.setAlpha(0f);
+        target.animate().alpha(1f).setDuration(180).start();
+        letter.animate().alpha(0f).setDuration(140)
+                .withEndAction(() -> letter.setVisibility(View.GONE)).start();
+    }
+
+    // ── SEARCH ──────────────────────────────────────────────
 
     private void setWiki(boolean v) { wiki = v; refresh(); }
     private String typed() { return query.getText().toString().trim(); }
@@ -417,7 +547,7 @@ final class HomeScreen {
         String text = typed();
         if (text.isEmpty()) { query.requestFocus(); shake(query); return; }
         remember(text);
-        if (wiki) {
+        if (wiki && !chatMode) {
             activity.hideKeyboard();
             searchWikipedia(text);
         } else if (text.matches("(?iu)^(https?://)?[a-zа-я0-9-]+(\\.[a-zа-я0-9-]+)+(/\\S*)?$")) {
@@ -455,7 +585,7 @@ final class HomeScreen {
                 HttpURLConnection c = (HttpURLConnection) url.openConnection();
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
-                c.setRequestProperty("User-Agent", "OpenRuSearch/1.2");
+                c.setRequestProperty("User-Agent", "OpenRuSearch/1.3");
                 try (InputStream in = c.getInputStream();
                      Scanner sc = new Scanner(in, StandardCharsets.UTF_8.name())) {
                     org.json.JSONArray found = new org.json.JSONObject(sc.useDelimiter("\\A").next())
@@ -465,19 +595,18 @@ final class HomeScreen {
                 }
             } catch (Exception e) { failed = true; }
             boolean err = failed;
-            activity.runOnUiThread(() -> showWikipedia(titles, err));
+            activity.runOnUiThread(() -> {
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                AlertDialog.Builder d = new AlertDialog.Builder(activity)
+                        .setTitle("Википедия").setNegativeButton("Закрыть", null);
+                if (err) d.setMessage("Не получилось связаться с Википедией");
+                else if (titles.isEmpty()) d.setMessage("Ничего не найдено");
+                else d.setItems(titles.toArray(new String[0]), (x, i) -> open(
+                        "https://ru.wikipedia.org/wiki/"
+                                + Uri.encode(titles.get(i).replace(' ', '_'))));
+                d.show();
+            });
         }).start();
-    }
-
-    private void showWikipedia(List<String> titles, boolean error) {
-        if (activity.isFinishing() || activity.isDestroyed()) return;
-        AlertDialog.Builder d = new AlertDialog.Builder(activity)
-                .setTitle("Википедия").setNegativeButton("Закрыть", null);
-        if (error) d.setMessage("Не получилось связаться с Википедией");
-        else if (titles.isEmpty()) d.setMessage("Ничего не найдено");
-        else d.setItems(titles.toArray(new String[0]), (x, i) -> open(
-                "https://ru.wikipedia.org/wiki/" + Uri.encode(titles.get(i).replace(' ', '_'))));
-        d.show();
     }
 
     private JSONArray pinned() {
@@ -518,45 +647,107 @@ final class HomeScreen {
         }
     }
 
-    // ── UI helpers + animations ─────────────────────────────
+    // ── FlowLayout ──────────────────────────────────────────
 
-    private TextView seg(String text, boolean on, View.OnClickListener a) {
-        TextView v = label(text, 13.5f, on ? Color.BLACK : MUTED);
-        v.setGravity(Gravity.CENTER);
-        v.setPadding(dp(18), dp(10), dp(18), dp(10));
-        v.setBackground(round(on ? ACCENT : ELEV, 20));
-        if (!on) {
-            GradientDrawable g = round(ELEV, 20);
-            g.setStroke(dp(1), LINE);
-            v.setBackground(g);
+    private static final class FlowLayout extends ViewGroup {
+        private final int gx, gy;
+        FlowLayout(Context ctx) {
+            super(ctx);
+            float d = ctx.getResources().getDisplayMetrics().density;
+            gx = Math.round(8 * d);
+            gy = Math.round(8 * d);
         }
-        v.setOnClickListener(x -> { pulse(v); a.onClick(x); });
-        press(v);
-        return v;
+        @Override protected void onMeasure(int wSpec, int hSpec) {
+            int width = MeasureSpec.getSize(wSpec);
+            int x = 0, y = 0, rowH = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View c = getChildAt(i);
+                if (c.getVisibility() == GONE) continue;
+                measureChild(c, wSpec, hSpec);
+                int cw = c.getMeasuredWidth(), ch = c.getMeasuredHeight();
+                if (x > 0 && x + cw > width) { x = 0; y += rowH + gy; rowH = 0; }
+                x += cw + gx;
+                rowH = Math.max(rowH, ch);
+            }
+            setMeasuredDimension(width, resolveSize(y + rowH, hSpec));
+        }
+        @Override protected void onLayout(boolean ch, int l, int t, int r, int b) {
+            int width = r - l, x = 0, y = 0, rowH = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View c = getChildAt(i);
+                if (c.getVisibility() == GONE) continue;
+                int cw = c.getMeasuredWidth(), chh = c.getMeasuredHeight();
+                if (x > 0 && x + cw > width) { x = 0; y += rowH + gy; rowH = 0; }
+                c.layout(x, y, x + cw, y + chh);
+                x += cw + gx;
+                rowH = Math.max(rowH, chh);
+            }
+        }
     }
 
-    private TextView smallChip(String text, View.OnClickListener a) {
-        TextView v = label(text, 12, TEXT);
+    // ── helpers ─────────────────────────────────────────────
+
+    private TextView pill(String text, boolean on, View.OnClickListener a) {
+        TextView v = label(text, 13.5f, on ? Color.WHITE : MUTED);
         v.setGravity(Gravity.CENTER);
-        v.setPadding(dp(12), dp(7), dp(12), dp(7));
-        GradientDrawable g = round(ELEV, 14);
-        g.setStroke(dp(1), LINE);
-        v.setBackground(g);
+        v.setPadding(dp(16), dp(9), dp(16), dp(9));
+        GradientDrawable bg = round(on ? BLUE : ELEV, 20);
+        if (!on) bg.setStroke(dp(1), LINE);
+        v.setBackground(bg);
         v.setOnClickListener(x -> { pulse(v); a.onClick(x); });
         press(v);
         return v;
     }
 
-    private void section(LinearLayout p, String title) {
-        TextView t = label(title, 11, ACCENT);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setLetterSpacing(0.12f);
-        t.setPadding(dp(2), 0, 0, dp(10));
-        p.addView(t);
+    private TextView textBtn(String t, View.OnClickListener a) {
+        TextView v = label(t, 20, MUTED);
+        v.setPadding(dp(10), dp(8), dp(10), dp(8));
+        v.setOnClickListener(a);
+        return v;
+    }
+
+    private EditText field(String text) {
+        EditText e = new EditText(activity);
+        e.setSingleLine(true);
+        e.setHint("Введите запрос…");
+        e.setTextSize(16);
+        e.setTextColor(TEXT);
+        e.setHintTextColor(MUTED);
+        e.setText(text);
+        e.setBackgroundColor(Color.TRANSPARENT);
+        e.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        e.setOnEditorActionListener((v, a, ev) -> { search(); return true; });
+        return e;
+    }
+
+    private void section(LinearLayout p, String t) {
+        TextView v = label(t, 11.5f, BLUE_SOFT);
+        v.setTypeface(Typeface.DEFAULT_BOLD);
+        v.setLetterSpacing(0.08f);
+        v.setPadding(dp(2), 0, 0, dp(10));
+        p.addView(v);
+    }
+
+    private LinearLayout col() {
+        LinearLayout l = new LinearLayout(activity);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    private LinearLayout row() {
+        LinearLayout l = new LinearLayout(activity);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        return l;
+    }
+
+    private View gap(int d) {
+        View v = new View(activity);
+        v.setLayoutParams(lp(dp(d), 1));
+        return v;
     }
 
     private void space(LinearLayout p, int d) {
-        p.addView(new View(activity), new LinearLayout.LayoutParams(-1, dp(d)));
+        p.addView(new View(activity), lp(-1, dp(d)));
     }
 
     private TextView label(String t, float size, int color) {
@@ -574,47 +765,61 @@ final class HomeScreen {
         return d;
     }
 
+    private LinearLayout.LayoutParams lp(int w, int h) {
+        return new LinearLayout.LayoutParams(w, h);
+    }
+
+    private LinearLayout.LayoutParams weight(float w) {
+        return new LinearLayout.LayoutParams(0, -2, w);
+    }
+
+    private String domainOf(String name) {
+        return DOMAIN.containsKey(name) ? DOMAIN.get(name) : name.toLowerCase().replace(" ", "") + ".com";
+    }
+
+    private String domainOf(String name, String template) {
+        if (DOMAIN.containsKey(name)) return DOMAIN.get(name);
+        try {
+            String h = Uri.parse(template.replace("${q}", "x")).getHost();
+            return h == null ? "google.com" : h.replace("www.", "");
+        } catch (Exception e) { return "google.com"; }
+    }
+
     private String shortHost(String site) {
         return site == null ? "" : site.replaceFirst("(?i)^www\\.", "");
     }
 
-    private String trim(String s, int max) {
-        if (s == null) return "";
-        return s.length() <= max ? s : s.substring(0, max - 1) + "…";
+    private String host(String template) {
+        return domainOf("", template);
     }
 
-    private void popIn(View v, int delay) {
+    private void pop(View v) {
         v.setAlpha(0f);
-        v.setScaleX(0.85f);
-        v.setScaleY(0.85f);
-        v.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(delay)
-                .setDuration(380).setInterpolator(new OvershootInterpolator(1.1f)).start();
+        v.setScaleX(0.88f);
+        v.setScaleY(0.88f);
+        v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(420)
+                .setInterpolator(new OvershootInterpolator(1.05f)).start();
     }
 
-    private void slideUp(View v, int delay) {
+    private void slide(View v) {
         v.setAlpha(0f);
-        v.setTranslationY(dp(18));
-        v.animate().alpha(1f).translationY(0).setStartDelay(delay)
-                .setDuration(340).setInterpolator(new DecelerateInterpolator()).start();
-    }
-
-    private void staggerIn(View v, int i) {
-        v.setAlpha(0f);
-        v.setTranslationY(dp(16));
-        v.setScaleX(0.9f);
-        v.setScaleY(0.9f);
-        v.animate().alpha(1f).translationY(0).scaleX(1f).scaleY(1f)
-                .setStartDelay(140 + i * 35L).setDuration(300)
+        v.setTranslationY(dp(24));
+        v.animate().alpha(1f).translationY(0).setDuration(360)
                 .setInterpolator(new DecelerateInterpolator()).start();
+    }
+
+    private void fade(View v) {
+        v.setAlpha(0f);
+        v.animate().alpha(1f).setDuration(300).start();
     }
 
     private void pulse(View v) {
         v.animate().cancel();
         AnimatorSet set = new AnimatorSet();
         set.playTogether(
-                ObjectAnimator.ofFloat(v, View.SCALE_X, 1f, 0.9f, 1f),
-                ObjectAnimator.ofFloat(v, View.SCALE_Y, 1f, 0.9f, 1f));
-        set.setDuration(180);
+                ObjectAnimator.ofFloat(v, View.SCALE_X, 1f, 0.92f, 1f),
+                ObjectAnimator.ofFloat(v, View.SCALE_Y, 1f, 0.92f, 1f));
+        set.setDuration(170);
         set.setInterpolator(new OvershootInterpolator());
         set.start();
     }
@@ -627,10 +832,10 @@ final class HomeScreen {
     private void press(View v) {
         v.setOnTouchListener((view, e) -> {
             if (e.getAction() == MotionEvent.ACTION_DOWN)
-                view.animate().scaleX(0.95f).scaleY(0.95f).setDuration(70).start();
+                view.animate().scaleX(0.96f).scaleY(0.96f).setDuration(70).start();
             else if (e.getAction() == MotionEvent.ACTION_UP
                     || e.getAction() == MotionEvent.ACTION_CANCEL)
-                view.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+                view.animate().scaleX(1f).scaleY(1f).setDuration(110).start();
             return false;
         });
     }

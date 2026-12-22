@@ -50,8 +50,8 @@ import java.util.regex.Pattern;
 public class MainActivity extends Activity {
     private static final String OFFLINE = "file:///android_asset/Nonet.html";
     private static final int PICK_FILE = 1;
-    private static final int BAR = Color.parseColor("#0A0C10");
-    private static final int SURFACE = Color.parseColor("#151A22");
+    private static final int BAR = Color.parseColor("#0A0E14");
+    private static final int SURFACE = Color.parseColor("#121821");
     private static final int TEXT = Color.parseColor("#F2F5F8");
 
     static class Engine {
@@ -508,7 +508,7 @@ public class MainActivity extends Activity {
 
     private void showMenu() {
         String[] items = {"Вперёд", "Обновить", "Новая вкладка", "Добавить в закладки",
-                "Закладки", "История", "Версия для ПК", "Поделиться", "Загрузки"};
+                "Закладки", "История", "Версия для ПК", "Поделиться", "Загрузки", "Настройки"};
         new AlertDialog.Builder(this).setItems(items, (dialog, which) -> {
             String url = current.home ? null : current.web.getUrl();
             boolean page = url != null && url.startsWith("http");
@@ -542,8 +542,12 @@ public class MainActivity extends Activity {
                         startActivity(Intent.createChooser(share, null));
                     }
                     break;
-                default:
+                case 8:
                     startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS));
+                    break;
+                case 9:
+                    if (home != null) home.openSettings();
+                    break;
             }
         }).show();
     }
