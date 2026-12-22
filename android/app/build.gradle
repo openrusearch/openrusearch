@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' version '8.7.3' }
+
+android {
+    namespace 'ru.openru.search'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'ru.openru.search'
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+}
+
+// the phone app uses the same start page and engine list as the desktop browser
+tasks.register('webAssets', Copy) {
+    from(rootProject.file('..')) { include 'start.html', 'Nonet.html', 'engines.js', 'favicon.ico' }
+    into 'src/main/assets'
+}
+preBuild.dependsOn 'webAssets'
