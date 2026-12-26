@@ -1,3 +1,4 @@
+
 # openrusearch
 Одностраничный веб-браузер-лаунчер для поиска в мировом сегменте интернета.
 
@@ -28,7 +29,8 @@ AI-режим — быстрый переход в Google AI (udm=50)
 
 Свой фон — загрузка картинки с автоопределением доминирующего цвета заголовка
 
-Палитра — цветовой круг HSV с полем HEX для цвета надписи
-<img width="752" height="303" alt="{2A6396B3-97C7-4DFD-AB8C-C7BE63A3793A}" src="https://github.com/user-attachments/assets/ba7943ce-170d-4f4f-aab2-2277a942111d" />
+
+<img width="330" height="152" alt="{2A6396B3-97C7-4DFD-AB8C-C7BE63A3793A}" src="https://github.com/user-attachments/assets/ba7943ce-170d-4f4f-aab2-2277a942111d" />
+<img width="152" height="152" alt="qr-code" src="https://github.com/user-attachments/assets/473e2892-92aa-49cf-b014-c1de48b5c628" />
 
 
